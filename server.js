@@ -2459,6 +2459,8 @@ app.post('/api/lxp/calendar/invalidate', adminAuth, (req, res) => {
   res.json({ ok: true, purged: before });
 });
 
+const { dominioFunnel, contarFunnel, CAMPOS_FUNNEL } = require('./career_funnel');
+
 // --- STUDENT CAREER FUNNEL (for student_timeline page in Moodle) ---
 // GET /api/odoo/students/career-funnel?lp_name=<name>&intake_period=<period>
 // Returns: { odoo_count, odoo_active }  (CRM = same as Odoo, HubSpot integration pending)
@@ -2489,20 +2491,16 @@ app.get('/api/odoo/students/career-funnel', async (req, res) => {
     }
 
     // 2. Query res.partner with career + intake period
-    const domain = [
-      ['x_studio_carrera', '=', odooCareerName],
-      ['x_studio_periodo_de_matricula.name', '=', intake_period],
-    ];
+    const domain = dominioFunnel(odooCareerName, intake_period);
 
     const allPartners = await odooApi.call(
       'res.partner',
       'search_read',
       [domain],
-      { fields: ['id', 'student_status'], limit: 0 }
+      { fields: CAMPOS_FUNNEL, limit: 0 }
     );
 
-    const odoo_count = allPartners.length;
-    const odoo_active = allPartners.filter(p => p.student_status === 'Activo').length;
+    const { odoo_count, odoo_active } = contarFunnel(allPartners);
 
     console.log(`[CAREER_FUNNEL] ${lp_name} / ${intake_period}: total=${odoo_count}, activos=${odoo_active}`);
 
