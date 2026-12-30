@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const OdooAPI = require('./odooApi');
+const { cuentaComoMora } = require('./mora');
 const q10Api  = require('./q10Api');
 const odooStudentsRouter = require('./odoo_students');
 const wdrRouter = require('./wdr');
@@ -1727,12 +1728,7 @@ app.get('/api/odoo/status', requireStudent('estudiante'), async (req, res) => {
 
     // Filtrar MORA: solo facturas vencidas hace más de los días de gracia configurados (Moodle o env)
     const overdueThreshold = getOverdueThreshold();
-    const overdue = invoices.filter(inv =>
-      inv.state !== 'paid' &&
-      inv.invoice_date_due &&
-      new Date(inv.invoice_date_due) < overdueThreshold &&
-      inv.amount_residual > 0
-    );
+    const overdue = invoices.filter(inv => cuentaComoMora(inv, overdueThreshold));
 
     // 5. Determinar Estado Final
     let result;
@@ -1903,12 +1899,7 @@ app.post('/api/odoo/status/bulk', requireService('servicio'), async (req, res) =
         if (studentInvoices.length === 0) {
           results[doc] = { allowed: false, reason: 'sincontrato' };
         } else {
-          const overdue = studentInvoices.filter(inv =>
-            inv.state !== 'paid' &&
-            inv.invoice_date_due &&
-            new Date(inv.invoice_date_due) < overdueThreshold &&
-            inv.amount_residual > 0
-          );
+          const overdue = studentInvoices.filter(inv => cuentaComoMora(inv, overdueThreshold));
 
           if (overdue.length > 0) {
             results[doc] = { allowed: false, reason: 'mora' };
